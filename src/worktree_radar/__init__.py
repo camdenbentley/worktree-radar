@@ -1,5 +1,5 @@
 """Offline conflict detection for parallel Git branches and worktrees."""
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 from .analysis import scan
 

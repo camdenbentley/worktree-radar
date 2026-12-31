@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "worktree-radar"
-version = "0.1.0"
+version = "0.2.0"
 description = "Offline detection of merge conflicts and cross-branch integration problems between parallel Git worktrees and branches."
 readme = "README.md"
 license = { text = "MIT" }

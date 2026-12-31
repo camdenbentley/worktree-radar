@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import math
 import json
 import os
 import sys
@@ -44,6 +45,13 @@ def build_parser() -> argparse.ArgumentParser:
                    help="maximum paths shown per finding; 0 shows all (default: 8)")
     p.add_argument("--fail-on", choices=("error", "warning", "info", "never"),
                    help="minimum severity that makes the command exit with 1 (default: error)")
+    p.add_argument("--watch", action="store_true", help="keep watching worktrees and rescan when they change")
+    p.add_argument("--interval", type=float, default=None, metavar="SEC",
+                   help="seconds between checks in watch mode (default: 2)")
+    p.add_argument("--watch-count", type=int, default=None, metavar="N",
+                   help="stop watch mode after N scans; 0 means unlimited (default: 0)")
+    p.add_argument("--watch-every-scan", action="store_true",
+                   help="print every watch-mode scan, even if the report is unchanged")
     actions = p.add_mutually_exclusive_group()
     actions.add_argument("--init-config", action="store_true",
                          help=f"create {CONFIG_NAME} in the current worktree root; never overwrites")
@@ -75,6 +83,14 @@ def main(argv: Optional[List[str]] = None) -> int:
         parser.error("--max-paths must be zero or greater")
     if args.config and args.no_config:
         parser.error("--config and --no-config cannot be used together")
+    if not args.watch and (args.interval is not None or args.watch_count is not None or args.watch_every_scan):
+        parser.error("--interval, --watch-count, and --watch-every-scan require --watch")
+    if args.watch and (args.init_config or args.list_codes):
+        parser.error("--watch cannot be combined with --init-config or --list-codes")
+    if args.interval is not None and (not math.isfinite(args.interval) or args.interval < 0.1):
+        parser.error("--interval must be a finite number of at least 0.1 seconds")
+    if args.watch_count is not None and args.watch_count < 0:
+        parser.error("--watch-count must be zero or greater")
     try:
         if args.list_codes:
             for name, (severity, description) in CODES.items():
@@ -105,18 +121,63 @@ def main(argv: Optional[List[str]] = None) -> int:
 
         from .config import Config
         mode = "committed" if args.committed_only else "tracked" if args.no_untracked else "all"
-        report, cfg = scan(
-            path=args.repo,
-            base=args.base,
-            branches=args.branches,
-            all_branches=args.all_branches,
-            mode=mode,
-            order=args.order,
-            focus=args.focus,
-            config_path=args.config,
-            config=Config() if args.no_config else None,
-            exclude=args.exclude,
-        )
+
+        def run_scan():
+            return scan(
+                path=args.repo,
+                base=args.base,
+                branches=args.branches,
+                all_branches=args.all_branches,
+                mode=mode,
+                order=args.order,
+                focus=args.focus,
+                config_path=args.config,
+                config=Config() if args.no_config else None,
+                exclude=args.exclude,
+            )
+
+        if args.watch:
+            from .watch import timestamp, watch
+
+            def run_watch_scan():
+                current, current_cfg = run_scan()
+                rendered = render(current, args.format, args.max_paths)
+                return rendered, 1 if current.failed(args.fail_on or current_cfg.fail_on) else 0
+
+            def emit(rendered, status):
+                if args.output:
+                    atomic_write(args.output, rendered)
+                    print(f"worktree-radar: {timestamp()} updated {args.output}", file=sys.stderr, flush=True)
+                    return
+                if args.format == "json":
+                    text = json.dumps(json.loads(rendered), ensure_ascii=False, separators=(",", ":")) + "\n"
+                else:
+                    print(f"worktree-radar: {timestamp()} report", file=sys.stderr, flush=True)
+                    text = rendered
+                try:
+                    sys.stdout.write(text)
+                except UnicodeEncodeError:
+                    sys.stdout.buffer.write(text.encode("utf-8", "backslashreplace"))
+                sys.stdout.flush()
+
+            try:
+                return watch(
+                    args.repo, run_watch_scan, emit,
+                    interval=args.interval if args.interval is not None else 2.0,
+                    count=args.watch_count or 0, mode=mode,
+                    config_path=args.config, no_config=args.no_config,
+                    output=args.output, every_scan=args.watch_every_scan,
+                )
+            except BrokenPipeError:
+                try:
+                    devnull = os.open(os.devnull, os.O_WRONLY)
+                    os.dup2(devnull, sys.stdout.fileno())
+                    os.close(devnull)
+                except OSError:
+                    pass
+                return 0
+
+        report, cfg = run_scan()
         output = render(report, args.format, args.max_paths)
         if args.output:
             atomic_write(args.output, output)

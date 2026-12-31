@@ -173,6 +173,20 @@ A clean plan means only that Git can combine the text. The tool does not perform
 
 The same mode applies to the base branch if it is checked out in a worktree. Git-ignored files are never included. Custom Git clean filters, such as Git LFS filters, may run when Git takes a snapshot, as they would for a normal Git operation.
 
+### Watch for changes
+
+Run worktree-radar continuously while parallel agents or developers are working:
+
+```bash
+worktree-radar --watch
+worktree-radar --watch --interval 5 --output /tmp/worktree-radar.md --format markdown
+worktree-radar --watch --format json --fail-on never
+```
+
+Watch mode prints an initial report, then checks every `--interval` seconds (default: 2) for commits, branch changes, added or removed worktrees, working-tree edits, and configuration changes. It respects `--committed-only` and `--no-untracked`. A new report is printed only when its content changes; `--watch-every-scan` prints a report after every rescan. JSON watch output is one compact JSON object per line. With `--output`, the file is replaced atomically and status messages go to standard error.
+
+Press Ctrl-C to stop. `--watch-count N` stops after N scans, including the initial scan; idle polling does not count. The exit status is that of the last scan. Initial errors stop the command, while later errors, such as a temporarily invalid configuration file, are reported and retried after the next change. Store report files outside the worktrees or in an ignored path.
+
 ## Configuration
 
 Create a configuration file in the root of the current worktree:
@@ -240,6 +254,10 @@ Path patterns: a pattern without a slash, such as `*.lock`, matches file names i
 | `-o, --output FILE` | Write the report to a file, replacing an existing file. Write reports outside the worktrees or to an ignored path so later scans do not pick them up. |
 | `--max-paths N` | Maximum paths shown per finding in text, Markdown, and prompts. Default: 8; 0 shows all. JSON always includes all paths. |
 | `--fail-on LEVEL` | Exit with 1 for this severity or higher: `error`, `warning`, `info`, `never`. |
+| `--watch` | Keep watching and rescan when branches or worktrees change. |
+| `--interval SEC` | Seconds between checks with `--watch`; minimum 0.1, default 2. |
+| `--watch-count N` | Stop after N watch-mode scans; 0 runs until interrupted. |
+| `--watch-every-scan` | Print every watch-mode scan, including unchanged reports. |
 | `--init-config` | Create a default configuration file without overwriting an existing one. |
 | `--list-codes` | List finding codes. |
 | `--version`, `-h, --help` | Show the version or help. |
