@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "worktree-radar"
+version = "0.1.0"
+description = "Offline detection of merge conflicts and cross-branch integration problems between parallel Git worktrees and branches."
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Camden Bentley" }]
+requires-python = ">=3.9"
+keywords = ["git", "worktrees", "agents", "merge-conflicts", "developer-tools", "ci"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.9",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.13",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/camdenbentley/worktree-radar"
+Issues = "https://github.com/camdenbentley/worktree-radar/issues"
+
+[project.scripts]
+worktree-radar = "worktree_radar.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

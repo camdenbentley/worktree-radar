@@ -1,0 +1,20 @@
+{
+  "base": "main",
+  "exclude": [],
+  "lanes": {
+    "agent/docs": [
+      "README.md",
+      "docs/**"
+    ],
+    "agent/checkout": [
+      "shop/**",
+      "requirements.txt",
+      "tests/**"
+    ]
+  },
+  "shared": [],
+  "disable": [],
+  "severity": {},
+  "migration_dirs": [],
+  "fail_on": "error"
+}
